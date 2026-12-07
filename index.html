@@ -16,7 +16,7 @@
     body { margin: 0; background: #090d16; color: #f8fafc; min-height: 100vh; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #111827; padding: 18px 24px; border-radius: 16px; border: 1px solid #1f2937; }
     #clock { font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
     .panel { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
     h2 { margin: 0; font-size: 1.2rem; color: #93c5fd; }
     .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -35,23 +35,45 @@
     .stream-item-wrap .tile { width: 100%; }
     .remove-btn { position: absolute; top: 4px; right: 4px; width: auto; padding: 2px 7px; font-size: 0.75rem; border-radius: 6px; background: rgba(15, 23, 42, 0.85); color: #fca5a5; border: 1px solid #475569; }
     input[type="range"] { padding: 4px 0; background: transparent; border: none; }
-    .yt-frame-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0f172a; border-radius: 12px; overflow: hidden; border: 1px solid #1e293b; }
-    .yt-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
+    .frame-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0f172a; border-radius: 12px; overflow: hidden; border: 1px solid #1e293b; }
+    .frame-wrap iframe { width: 100%; height: 100%; border: 0; }
     .status-note { font-size: 0.88rem; color: #94a3b8; }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <strong>Screen Hub</strong> &bull; Car &amp; TV Web App
+      <strong>Screen Hub</strong> &bull; Drive &amp; Lounge Web App
     </div>
     <div id="clock">--:--:--</div>
   </header>
 
   <div class="grid">
     <section class="panel">
+      <h2>Embedded Hub Viewer</h2>
+      <div class="frame-wrap">
+        <iframe
+          id="embed-frame"
+          src="https://www.openstreetmap.org/export/embed.html?bbox=12.42%2C55.61%2C12.50%2C55.65&amp;layer=mapnik"
+          title="Embedded Hub Viewer"
+          loading="lazy"
+        ></iframe>
+      </div>
+      <div class="tiles">
+        <button class="tile" onclick="loadEmbeddedUrl('https://www.openstreetmap.org/export/embed.html?bbox=12.42%2C55.61%2C12.50%2C55.65&layer=mapnik', 'Local Map')">Local Map</button>
+        <button class="tile" onclick="loadEmbeddedUrl('https://tunein.com/', 'TuneIn')">TuneIn</button>
+      </div>
+      <div class="row">
+        <input id="embed-url-input" placeholder="Paste https:// page URL to embed" />
+        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="loadCustomEmbed()">Open Inside Hub</button>
+      </div>
+      <button class="danger" onclick="openEmbedExternal()">Open Current URL in New Tab (If Blocked)</button>
+      <div id="embed-status" class="status-note">Note: Sites like TuneIn or YouTube may block iframe embedding and use the external tab button.</div>
+    </section>
+
+    <section class="panel">
       <h2>YouTube Playlist Player</h2>
-      <div class="yt-frame-wrap">
+      <div class="frame-wrap">
         <iframe
           id="yt-player"
           src=""
@@ -94,8 +116,8 @@
       <h2>Quick Shortcuts</h2>
       <div class="tiles" id="shortcut-tiles"></div>
       <div class="row">
-        <input id="site-name" placeholder="Label (e.g. Weather)" />
-        <input id="site-url" placeholder="https://example.com" />
+        <input id="site-name" placeholder="Label (e.g. TuneIn)" />
+        <input id="site-url" placeholder="https://tunein.com" />
       </div>
       <button onclick="addShortcut()">Add Shortcut</button>
       <button class="danger" onclick="resetShortcuts()">Reset Default Shortcuts</button>
@@ -125,6 +147,41 @@
     };
     updateClock();
     setInterval(updateClock, 1000);
+
+    // Embedded Viewer
+    const embedFrameEl = document.getElementById('embed-frame');
+    const embedInputEl = document.getElementById('embed-url-input');
+    const embedStatusEl = document.getElementById('embed-status');
+    let currentEmbedUrl = embedFrameEl ? embedFrameEl.src : 'https://tunein.com/';
+
+    function normalizeUrl(raw) {
+      const trimmed = (raw || '').trim();
+      if (!trimmed) return '';
+      return /^https?:\/\//i.test(trimmed) ? trimmed : 'https://' + trimmed;
+    }
+
+    function loadEmbeddedUrl(rawUrl, label) {
+      const url = normalizeUrl(rawUrl);
+      if (!url || !embedFrameEl) return;
+      currentEmbedUrl = url;
+      embedFrameEl.src = url;
+      if (embedInputEl) embedInputEl.value = url;
+      if (embedStatusEl) {
+        embedStatusEl.textContent = 'Loaded "' + (label || url) + '" in frame. If blank/refused, use "Open Current URL in New Tab".';
+      }
+    }
+
+    function loadCustomEmbed() {
+      if (!embedInputEl) return;
+      loadEmbeddedUrl(embedInputEl.value, 'Custom Page');
+    }
+
+    function openEmbedExternal() {
+      const target = normalizeUrl(embedInputEl && embedInputEl.value) || currentEmbedUrl;
+      if (target) {
+        window.open(target, '_blank', 'noopener,noreferrer');
+      }
+    }
 
     // YouTube Playlist Player
     const ytFrameEl = document.getElementById('yt-player');
@@ -264,9 +321,8 @@
       const urlInput = document.getElementById('stream-url');
       if (!nameInput || !urlInput) return;
       const name = nameInput.value.trim();
-      let url = urlInput.value.trim();
+      const url = normalizeUrl(urlInput.value);
       if (!name || !url) return;
-      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
       const streams = getStreams();
       streams.push({ name, url });
       saveStreams(streams);
@@ -321,10 +377,10 @@
     }
 
     const defaultShortcuts = [
-      { name: 'Search', url: 'https://www.google.com' },
-      { name: 'Maps / Route', url: 'https://www.openstreetmap.org' },
-      { name: 'Music / Video', url: 'https://www.youtube.com' },
-      { name: 'News', url: 'https://news.ycombinator.com' }
+      { name: 'TuneIn', url: 'https://tunein.com/' },
+      { name: 'YouTube Music', url: 'https://music.youtube.com/' },
+      { name: 'Google Maps', url: 'https://www.google.com/maps' },
+      { name: 'Weather', url: 'https://www.yr.no/' }
     ];
 
     function getShortcuts() {
@@ -357,9 +413,8 @@
       const urlInput = document.getElementById('site-url');
       if (!nameInput || !urlInput) return;
       const name = nameInput.value.trim();
-      let url = urlInput.value.trim();
+      const url = normalizeUrl(urlInput.value);
       if (!name || !url) return;
-      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
       const list = getShortcuts();
       list.push({ name, url });
       localStorage.setItem('hub_shortcuts', JSON.stringify(list));
