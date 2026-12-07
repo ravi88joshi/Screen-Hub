@@ -1,19 +1,41 @@
 {
+  "id": "/Screen-Hub/",
   "name": "Drive & Lounge Screen Hub",
   "short_name": "Screen Hub",
-  "description": "Dashboard for clocks, trip timers, quick notes, shortcuts, and audio streams.",
-  "start_url": "./",
-  "scope": "./",
+  "description": "All-in-one drive and lounge infotainment dashboard with maps, weather, YouTube playlists, radio streams, and quick notes.",
+  "start_url": "/Screen-Hub/",
+  "scope": "/Screen-Hub/",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#090d16",
   "orientation": "any",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["navigation", "music", "utilities"],
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
