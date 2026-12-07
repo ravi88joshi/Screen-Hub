@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#070b14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Screen Hub" />
@@ -12,46 +12,432 @@
   <link rel="apple-touch-icon" href="./icon.svg" />
   <title>Drive &amp; Lounge Screen Hub</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #090d16; color: #f8fafc; min-height: 100vh; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #111827; padding: 16px 22px; border-radius: 16px; border: 1px solid #1f2937; }
-    #clock { font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
-    .panel { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
-    h2 { margin: 0; font-size: 1.2rem; color: #93c5fd; }
-    .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .tile { background: #1e293b; color: #fff; text-decoration: none; padding: 16px 12px; border-radius: 14px; font-weight: 700; font-size: 1rem; text-align: center; border: 1px solid #334155; cursor: pointer; }
-    .tile:hover, .tile:focus { background: #2563eb; border-color: #60a5fa; outline: none; }
-    .tile.active { background: #059669; border-color: #34d399; color: #fff; }
-    input, textarea, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 1rem; }
-    button { background: #2563eb; border: none; font-weight: 700; cursor: pointer; }
-    button.secondary { background: #10b981; color: #052e16; }
-    button.danger { background: #334155; color: #f8fafc; }
-    .row { display: flex; gap: 10px; align-items: center; }
-    .now-playing { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 12px 14px; font-size: 0.95rem; color: #cbd5e1; }
-    .now-playing strong { color: #34d399; }
-    .stream-item-wrap { position: relative; display: flex; }
-    .stream-item-wrap .tile { width: 100%; }
-    .remove-btn { position: absolute; top: 4px; right: 4px; width: auto; padding: 2px 7px; font-size: 0.75rem; border-radius: 6px; background: rgba(15, 23, 42, 0.85); color: #fca5a5; border: 1px solid #475569; }
-    input[type="range"] { padding: 4px 0; background: transparent; border: none; }
-    .frame-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0f172a; border-radius: 12px; overflow: hidden; border: 1px solid #1e293b; }
-    .frame-wrap iframe { width: 100%; height: 100%; border: 0; }
-    .status-note { font-size: 0.88rem; color: #94a3b8; }
-    .weather-card { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-    .weather-now { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .weather-temp { font-size: 2.4rem; font-weight: 800; color: #34d399; }
-    .weather-meta { font-size: 0.92rem; color: #cbd5e1; text-align: right; }
-    .forecast-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .forecast-day { background: #1e293b; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 0.85rem; }
-    .forecast-day strong { display: block; color: #93c5fd; margin-bottom: 4px; }
+    :root {
+      --bg-top: #070b14;
+      --bg-bottom: #0d1424;
+      --surface: rgba(19, 28, 46, 0.92);
+      --surface-elevated: #182338;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-blue: #3b82f6;
+      --accent-sky: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-mint: #34d399;
+      --focus-ring: #facc15;
+    }
+
+    body.dim-mode {
+      filter: brightness(0.72) contrast(0.96);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      color: var(--text-primary);
+      font-size: 1.08rem;
+      line-height: 1.45;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.12), transparent 38%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      padding: 20px 26px;
+      border-radius: 22px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-badge {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--accent-mint);
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.75);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    #dim-btn {
+      width: auto;
+      min-height: 48px;
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-size: 1rem;
+    }
+
+    #clock {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--accent-sky);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 24px;
+    }
+
+    .panel {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h2::before {
+      content: "";
+      width: 6px;
+      height: 22px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--accent-sky), var(--accent-mint));
+    }
+
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .tile {
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-elevated);
+      color: var(--text-primary);
+      text-decoration: none;
+      padding: 18px 14px;
+      border-radius: 16px;
+      font-weight: 700;
+      font-size: 1.12rem;
+      letter-spacing: 0.01em;
+      text-align: center;
+      border: 1.5px solid var(--border-strong);
+      cursor: pointer;
+      transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .tile:hover {
+      background: #233554;
+      border-color: var(--accent-sky);
+      transform: translateY(-1px);
+    }
+
+    .tile:active {
+      transform: scale(0.98);
+    }
+
+    .tile.active {
+      background: linear-gradient(135deg, #059669, #047857);
+      border-color: var(--accent-mint);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+    }
+
+    .tile:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    input,
+    textarea,
+    button {
+      min-height: 54px;
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border-strong);
+      background: rgba(9, 15, 28, 0.85);
+      color: var(--text-primary);
+      font-size: 1.06rem;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: #64748b;
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent-sky);
+      background: rgba(11, 19, 36, 0.96);
+    }
+
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+    }
+
+    button {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border: 1.5px solid rgba(96, 165, 250, 0.45);
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.secondary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: rgba(110, 231, 183, 0.5);
+      color: #042014;
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.22);
+    }
+
+    button.danger {
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-secondary);
+      box-shadow: none;
+    }
+
+    button.danger:hover {
+      background: #273754;
+      color: var(--text-primary);
+    }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .now-playing {
+      background: rgba(9, 15, 28, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      font-size: 1.08rem;
+      color: var(--text-secondary);
+    }
+
+    .now-playing strong {
+      color: var(--accent-mint);
+      font-weight: 800;
+    }
+
+    .stream-item-wrap {
+      position: relative;
+      display: flex;
+    }
+
+    .stream-item-wrap .tile {
+      width: 100%;
+    }
+
+    .remove-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      min-height: 32px;
+      width: auto;
+      padding: 4px 10px;
+      font-size: 0.88rem;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      box-shadow: none;
+    }
+
+    input[type="range"] {
+      min-height: 44px;
+      padding: 6px 0;
+      background: transparent;
+      border: none;
+      accent-color: var(--accent-mint);
+    }
+
+    .frame-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #080d18;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+    }
+
+    .frame-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .status-note {
+      font-size: 0.98rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .weather-card {
+      background: rgba(9, 15, 28, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .weather-now {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .weather-temp {
+      font-size: 2.8rem;
+      font-weight: 800;
+      color: var(--accent-mint);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
+
+    .weather-meta {
+      font-size: 1.02rem;
+      color: var(--text-secondary);
+      text-align: right;
+      margin-top: 4px;
+    }
+
+    .forecast-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .forecast-day {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 8px;
+      text-align: center;
+      font-size: 0.98rem;
+      color: var(--text-secondary);
+    }
+
+    .forecast-day strong {
+      display: block;
+      color: var(--accent-sky);
+      margin-bottom: 4px;
+      font-size: 1rem;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 16px;
+        gap: 18px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      #clock {
+        font-size: 2.1rem;
+      }
+    }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <strong>Screen Hub</strong> &bull; Drive &amp; Lounge Web App
+    <div class="brand-group">
+      <span class="brand-badge" aria-hidden="true"></span>
+      <div>
+        <div class="brand-title">Screen Hub</div>
+        <div class="brand-sub">Drive &amp; Lounge Infotainment Dashboard</div>
+      </div>
     </div>
-    <div id="clock">--:--:--</div>
+    <div class="header-right">
+      <button id="dim-btn" class="danger" onclick="toggleDimMode()">Dim: Off</button>
+      <div id="clock">--:--:--</div>
+    </div>
   </header>
 
   <div class="grid">
@@ -67,8 +453,8 @@
         ></iframe>
       </div>
       <div class="row">
-        <input id="map-query" placeholder="Search place or address (e.g. Copenhagen Airport)" />
-        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="searchGoogleMap()">Show Map</button>
+        <input id="map-query" placeholder="Search place or address" />
+        <button class="secondary" style="min-width: 150px; width: auto; white-space: nowrap;" onclick="searchGoogleMap()">Show Map</button>
       </div>
       <div class="row">
         <button class="tile" onclick="setMapLayer('m')">Map</button>
@@ -82,7 +468,7 @@
       <div class="weather-card">
         <div class="weather-now">
           <div>
-            <div id="weather-city" style="font-weight: 700; font-size: 1.1rem;">Vallensbæk Strand</div>
+            <div id="weather-city" style="font-weight: 800; font-size: 1.25rem; color: var(--text-primary);">Vallensbæk Strand</div>
             <div id="weather-desc" class="status-note">Loading forecast...</div>
           </div>
           <div>
@@ -93,8 +479,8 @@
         <div class="forecast-row" id="weather-days"></div>
       </div>
       <div class="row">
-        <input id="weather-city-input" placeholder="Enter city (e.g. Copenhagen, Mumbai, London)" />
-        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="searchWeatherCity()">Update</button>
+        <input id="weather-city-input" placeholder="Enter city (e.g. Copenhagen, Mumbai)" />
+        <button class="secondary" style="min-width: 140px; width: auto; white-space: nowrap;" onclick="searchWeatherCity()">Update</button>
       </div>
     </section>
 
@@ -111,7 +497,7 @@
       </div>
       <div class="row">
         <input id="yt-input" placeholder="Paste YouTube playlist URL or ID" />
-        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="loadYouTubePlaylist()">Load Playlist</button>
+        <button class="secondary" style="min-width: 170px; width: auto; white-space: nowrap;" onclick="loadYouTubePlaylist()">Load Playlist</button>
       </div>
       <div id="yt-status" class="status-note">Paste a Bollywood or Hollywood playlist link above.</div>
     </section>
@@ -127,7 +513,7 @@
         <button class="danger" onclick="stopAudio()">Stop</button>
       </div>
       <div class="row">
-        <span style="font-size: 0.9rem; color: #94a3b8; white-space: nowrap;">Volume</span>
+        <span style="font-size: 1.05rem; color: var(--text-secondary); font-weight: 600; white-space: nowrap;">Volume</span>
         <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.8" oninput="setVolume(this.value)" />
       </div>
       <div class="row">
@@ -182,6 +568,17 @@
     };
     updateClock();
     setInterval(updateClock, 1000);
+
+    const dimBtnEl = document.getElementById('dim-btn');
+    function applyDimMode(isDim) {
+      document.body.classList.toggle('dim-mode', isDim);
+      if (dimBtnEl) dimBtnEl.textContent = isDim ? 'Dim: On' : 'Dim: Off';
+      localStorage.setItem('hub_dim_mode', isDim ? '1' : '0');
+    }
+    function toggleDimMode() {
+      applyDimMode(!document.body.classList.contains('dim-mode'));
+    }
+    applyDimMode(localStorage.getItem('hub_dim_mode') === '1');
 
     function normalizeUrl(raw) {
       const trimmed = (raw || '').trim();
@@ -343,17 +740,18 @@
     const toggleBtnEl = document.getElementById('toggle-btn');
 
     const defaultStreams = [
-      { name: 'Bollywood Hits', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
-      { name: 'Desi Retro & Beats', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
-      { name: 'English Pop Top 40', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
-      { name: 'Chill Pop & Lounge', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' }
+      { name: 'DR P3', url: 'http://live-icy.dr.dk/A/A05H.mp3' },
+      { name: 'DR P1', url: 'http://live-icy.dr.dk/A/A03H.mp3' },
+      { name: 'POP FM', url: 'http://live-bauerdk.sharp-stream.com/popfm128.mp3' },
+      { name: 'Diverse FM', url: 'https://carol.epichosts.co.uk:8570/' },
+      { name: 'Radio Hungama', url: 'https://stream.zeno.fm/143d7gty24zuv' }
     ];
 
     let activeStreamIndex = null;
 
     function getStreams() {
       try {
-        const saved = localStorage.getItem('hub_streams_v2');
+        const saved = localStorage.getItem('hub_streams_v3');
         const parsed = saved ? JSON.parse(saved) : null;
         return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultStreams;
       } catch (e) {
@@ -362,12 +760,12 @@
     }
 
     function saveStreams(streams) {
-      localStorage.setItem('hub_streams_v2', JSON.stringify(streams));
+      localStorage.setItem('hub_streams_v3', JSON.stringify(streams));
     }
 
     function resetStreams() {
       stopAudio();
-      localStorage.removeItem('hub_streams_v2');
+      localStorage.removeItem('hub_streams_v3');
       renderStreams();
     }
 
