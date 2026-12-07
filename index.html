@@ -9,17 +9,25 @@
     body { margin: 0; background: #090d16; color: #f8fafc; min-height: 100vh; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #111827; padding: 18px 24px; border-radius: 16px; border: 1px solid #1f2937; }
     #clock { font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
     .panel { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
     h2 { margin: 0; font-size: 1.2rem; color: #93c5fd; }
     .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .tile { background: #1e293b; color: #fff; text-decoration: none; padding: 18px 14px; border-radius: 14px; font-weight: 700; font-size: 1.05rem; text-align: center; border: 1px solid #334155; }
+    .tile { background: #1e293b; color: #fff; text-decoration: none; padding: 16px 12px; border-radius: 14px; font-weight: 700; font-size: 1rem; text-align: center; border: 1px solid #334155; cursor: pointer; }
     .tile:hover, .tile:focus { background: #2563eb; border-color: #60a5fa; outline: none; }
+    .tile.active { background: #059669; border-color: #34d399; color: #fff; }
     input, textarea, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 1rem; }
     button { background: #2563eb; border: none; font-weight: 700; cursor: pointer; }
     button.secondary { background: #10b981; color: #052e16; }
-    .row { display: flex; gap: 10px; }
+    button.danger { background: #334155; color: #f8fafc; }
+    .row { display: flex; gap: 10px; align-items: center; }
     #timer-display { font-size: 2.5rem; font-weight: 800; text-align: center; padding: 8px 0; color: #34d399; }
+    .now-playing { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 12px 14px; font-size: 0.95rem; color: #cbd5e1; }
+    .now-playing strong { color: #34d399; }
+    .stream-item-wrap { position: relative; display: flex; }
+    .stream-item-wrap .tile { width: 100%; }
+    .remove-btn { position: absolute; top: 4px; right: 4px; width: auto; padding: 2px 7px; font-size: 0.75rem; border-radius: 6px; background: rgba(15, 23, 42, 0.85); color: #fca5a5; border: 1px solid #475569; }
+    input[type="range"] { padding: 4px 0; background: transparent; border: none; }
   </style>
 </head>
 <body>
@@ -31,6 +39,28 @@
   </header>
 
   <div class="grid">
+    <section class="panel">
+      <h2>Radio &amp; Audio Streams</h2>
+      <div class="now-playing">
+        Status: <strong id="audio-status">Stopped</strong> &mdash; <span id="audio-title">Select a station</span>
+      </div>
+      <div class="tiles" id="stream-tiles"></div>
+      <div class="row">
+        <button id="toggle-btn" class="secondary" onclick="togglePlay()">Play</button>
+        <button class="danger" onclick="stopAudio()">Stop</button>
+      </div>
+      <div class="row">
+        <span style="font-size: 0.9rem; color: #94a3b8; white-space: nowrap;">Volume</span>
+        <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.8" oninput="setVolume(this.value)" />
+      </div>
+      <div class="row">
+        <input id="stream-name" placeholder="Station Name" />
+        <input id="stream-url" placeholder="Direct .mp3 / stream URL" />
+      </div>
+      <button onclick="addStream()">Add Station to Playlist</button>
+      <audio id="audio-player" preload="none"></audio>
+    </section>
+
     <section class="panel">
       <h2>Quick Shortcuts</h2>
       <div class="tiles" id="shortcut-tiles"></div>
@@ -59,11 +89,144 @@
   </div>
 
   <script>
+    // Clock
     const clockEl = document.getElementById('clock');
     const updateClock = () => { clockEl.textContent = new Date().toLocaleTimeString(); };
     updateClock();
     setInterval(updateClock, 1000);
 
+    // Radio & Audio Stream Player
+    const audioEl = document.getElementById('audio-player');
+    const audioStatusEl = document.getElementById('audio-status');
+    const audioTitleEl = document.getElementById('audio-title');
+    const toggleBtnEl = document.getElementById('toggle-btn');
+
+    const defaultStreams = [
+      { name: 'Chill Synth Sample', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
+      { name: 'Acoustic Sample', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
+      { name: 'Upbeat Sample', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
+      { name: 'Ambient Sample', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' }
+    ];
+
+    let activeStreamIndex = null;
+
+    function getStreams() {
+      const saved = localStorage.getItem('hub_streams');
+      return saved ? JSON.parse(saved) : defaultStreams;
+    }
+
+    function saveStreams(streams) {
+      localStorage.setItem('hub_streams', JSON.stringify(streams));
+    }
+
+    function playStream(index) {
+      const streams = getStreams();
+      const station = streams[index];
+      if (!station) return;
+
+      activeStreamIndex = index;
+      audioEl.src = station.url;
+      audioTitleEl.textContent = station.name;
+      audioStatusEl.textContent = 'Loading...';
+
+      audioEl.play().then(() => {
+        audioStatusEl.textContent = 'Playing';
+        toggleBtnEl.textContent = 'Pause';
+        renderStreams();
+      }).catch(() => {
+        audioStatusEl.textContent = 'Error / Blocked';
+        renderStreams();
+      });
+    }
+
+    function togglePlay() {
+      if (activeStreamIndex === null) {
+        playStream(0);
+        return;
+      }
+      if (audioEl.paused) {
+        audioEl.play().then(() => {
+          audioStatusEl.textContent = 'Playing';
+          toggleBtnEl.textContent = 'Pause';
+        });
+      } else {
+        audioEl.pause();
+        audioStatusEl.textContent = 'Paused';
+        toggleBtnEl.textContent = 'Play';
+      }
+    }
+
+    function stopAudio() {
+      audioEl.pause();
+      audioEl.removeAttribute('src');
+      audioEl.load();
+      activeStreamIndex = null;
+      audioStatusEl.textContent = 'Stopped';
+      audioTitleEl.textContent = 'Select a station';
+      toggleBtnEl.textContent = 'Play';
+      renderStreams();
+    }
+
+    function setVolume(val) {
+      audioEl.volume = Number(val);
+    }
+
+    function addStream() {
+      const name = document.getElementById('stream-name').value.trim();
+      let url = document.getElementById('stream-url').value.trim();
+      if (!name || !url) return;
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      const streams = getStreams();
+      streams.push({ name, url });
+      saveStreams(streams);
+      document.getElementById('stream-name').value = '';
+      document.getElementById('stream-url').value = '';
+      renderStreams();
+    }
+
+    function removeStream(event, index) {
+      event.stopPropagation();
+      const streams = getStreams();
+      streams.splice(index, 1);
+      saveStreams(streams);
+      if (activeStreamIndex === index) {
+        stopAudio();
+      } else if (activeStreamIndex > index) {
+        activeStreamIndex -= 1;
+      }
+      renderStreams();
+    }
+
+    function renderStreams() {
+      const container = document.getElementById('stream-tiles');
+      container.innerHTML = '';
+      const streams = getStreams();
+      streams.forEach((station, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'stream-item-wrap';
+
+        const btn = document.createElement('button');
+        btn.className = 'tile' + (activeStreamIndex === idx ? ' active' : '');
+        btn.textContent = station.name;
+        btn.onclick = () => playStream(idx);
+
+        const del = document.createElement('button');
+        del.className = 'remove-btn';
+        del.textContent = 'x';
+        del.title = 'Remove station';
+        del.onclick = (e) => removeStream(e, idx);
+
+        wrap.appendChild(btn);
+        wrap.appendChild(del);
+        container.appendChild(wrap);
+      });
+    }
+
+    audioEl.addEventListener('error', () => {
+      audioStatusEl.textContent = 'Stream unavailable';
+    });
+
+    // Shortcuts
     const defaultShortcuts = [
       { name: 'Search', url: 'https://www.google.com' },
       { name: 'Maps / Route', url: 'https://www.openstreetmap.org' },
@@ -103,6 +266,7 @@
       renderShortcuts();
     }
 
+    // Timer
     let intervalId = null;
     function renderTime(sec) {
       const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -131,12 +295,14 @@
       renderTime(0);
     }
 
+    // Notes
     const notesEl = document.getElementById('notes');
     notesEl.value = localStorage.getItem('hub_notes') || '';
     notesEl.addEventListener('input', () => {
       localStorage.setItem('hub_notes', notesEl.value);
     });
 
+    renderStreams();
     renderShortcuts();
   </script>
 </body>
