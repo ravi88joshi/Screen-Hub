@@ -13,10 +13,10 @@
   <title>Drive &amp; Lounge Screen Hub</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #090d16; color: #f8fafc; min-height: 100vh; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #111827; padding: 18px 24px; border-radius: 16px; border: 1px solid #1f2937; }
+    body { margin: 0; background: #090d16; color: #f8fafc; min-height: 100vh; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #111827; padding: 16px 22px; border-radius: 16px; border: 1px solid #1f2937; }
     #clock { font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
     .panel { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
     h2 { margin: 0; font-size: 1.2rem; color: #93c5fd; }
     .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -38,6 +38,13 @@
     .frame-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0f172a; border-radius: 12px; overflow: hidden; border: 1px solid #1e293b; }
     .frame-wrap iframe { width: 100%; height: 100%; border: 0; }
     .status-note { font-size: 0.88rem; color: #94a3b8; }
+    .weather-card { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .weather-now { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .weather-temp { font-size: 2.4rem; font-weight: 800; color: #34d399; }
+    .weather-meta { font-size: 0.92rem; color: #cbd5e1; text-align: right; }
+    .forecast-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .forecast-day { background: #1e293b; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 0.85rem; }
+    .forecast-day strong { display: block; color: #93c5fd; margin-bottom: 4px; }
   </style>
 </head>
 <body>
@@ -50,431 +57,30 @@
 
   <div class="grid">
     <section class="panel">
-      <h2>Embedded Hub Viewer</h2>
+      <h2>Google Maps</h2>
       <div class="frame-wrap">
         <iframe
-          id="embed-frame"
-          src="https://www.openstreetmap.org/export/embed.html?bbox=12.42%2C55.61%2C12.50%2C55.65&amp;layer=mapnik"
-          title="Embedded Hub Viewer"
+          id="gmap-frame"
+          src="https://maps.google.com/maps?q=Vallensb%C3%A6k%20Strand&amp;t=m&amp;z=13&amp;output=embed"
+          title="Embedded Google Maps"
           loading="lazy"
-        ></iframe>
-      </div>
-      <div class="tiles">
-        <button class="tile" onclick="loadEmbeddedUrl('https://www.openstreetmap.org/export/embed.html?bbox=12.42%2C55.61%2C12.50%2C55.65&layer=mapnik', 'Local Map')">Local Map</button>
-        <button class="tile" onclick="loadEmbeddedUrl('https://tunein.com/', 'TuneIn')">TuneIn</button>
-      </div>
-      <div class="row">
-        <input id="embed-url-input" placeholder="Paste https:// page URL to embed" />
-        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="loadCustomEmbed()">Open Inside Hub</button>
-      </div>
-      <button class="danger" onclick="openEmbedExternal()">Open Current URL in New Tab (If Blocked)</button>
-      <div id="embed-status" class="status-note">Note: Sites like TuneIn or YouTube may block iframe embedding and use the external tab button.</div>
-    </section>
-
-    <section class="panel">
-      <h2>YouTube Playlist Player</h2>
-      <div class="frame-wrap">
-        <iframe
-          id="yt-player"
-          src=""
-          title="YouTube Playlist Player"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowfullscreen
+          referrerpolicy="no-referrer-when-downgrade"
         ></iframe>
       </div>
       <div class="row">
-        <input id="yt-input" placeholder="Paste YouTube playlist URL or ID" />
-        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="loadYouTubePlaylist()">Load Playlist</button>
-      </div>
-      <div id="yt-status" class="status-note">Paste a Bollywood or Hollywood playlist link above.</div>
-    </section>
-
-    <section class="panel">
-      <h2>Radio &amp; Audio Streams</h2>
-      <div class="now-playing">
-        Status: <strong id="audio-status">Stopped</strong> &mdash; <span id="audio-title">Select a station</span>
-      </div>
-      <div class="tiles" id="stream-tiles"></div>
-      <div class="row">
-        <button id="toggle-btn" class="secondary" onclick="togglePlay()">Play</button>
-        <button class="danger" onclick="stopAudio()">Stop</button>
+        <input id="map-query" placeholder="Search place or address (e.g. Copenhagen Airport)" />
+        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="searchGoogleMap()">Show Map</button>
       </div>
       <div class="row">
-        <span style="font-size: 0.9rem; color: #94a3b8; white-space: nowrap;">Volume</span>
-        <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.8" oninput="setVolume(this.value)" />
-      </div>
-      <div class="row">
-        <input id="stream-name" placeholder="Station Name" />
-        <input id="stream-url" placeholder="Direct .mp3 / stream URL" />
-      </div>
-      <button onclick="addStream()">Add Station to Playlist</button>
-      <button class="danger" onclick="resetStreams()">Reset Default Stations</button>
-      <audio id="audio-player" preload="none"></audio>
-    </section>
-
-    <section class="panel">
-      <h2>Quick Shortcuts</h2>
-      <div class="tiles" id="shortcut-tiles"></div>
-      <div class="row">
-        <input id="site-name" placeholder="Label (e.g. TuneIn)" />
-        <input id="site-url" placeholder="https://tunein.com" />
-      </div>
-      <button onclick="addShortcut()">Add Shortcut</button>
-      <button class="danger" onclick="resetShortcuts()">Reset Default Shortcuts</button>
-    </section>
-
-    <section class="panel">
-      <h2>Trip / Break Timer</h2>
-      <div id="timer-display">00:00</div>
-      <div class="row">
-        <button onclick="startTimer(300)">5m</button>
-        <button onclick="startTimer(900)">15m</button>
-        <button onclick="startTimer(1800)">30m</button>
-        <button class="secondary" onclick="stopTimer()">Reset</button>
+        <button class="tile" onclick="setMapLayer('m')">Map</button>
+        <button class="tile" onclick="setMapLayer('k')">Satellite</button>
+        <button class="danger" onclick="openGoogleMapsDirections()">Directions</button>
       </div>
     </section>
 
     <section class="panel">
-      <h2>Quick Notes</h2>
-      <textarea id="notes" rows="6" placeholder="Type notes, addresses, or reminders..."></textarea>
-    </section>
-  </div>
-
-  <script>
-    const clockEl = document.getElementById('clock');
-    const updateClock = () => {
-      if (clockEl) clockEl.textContent = new Date().toLocaleTimeString();
-    };
-    updateClock();
-    setInterval(updateClock, 1000);
-
-    // Embedded Viewer
-    const embedFrameEl = document.getElementById('embed-frame');
-    const embedInputEl = document.getElementById('embed-url-input');
-    const embedStatusEl = document.getElementById('embed-status');
-    let currentEmbedUrl = embedFrameEl ? embedFrameEl.src : 'https://tunein.com/';
-
-    function normalizeUrl(raw) {
-      const trimmed = (raw || '').trim();
-      if (!trimmed) return '';
-      return /^https?:\/\//i.test(trimmed) ? trimmed : 'https://' + trimmed;
-    }
-
-    function loadEmbeddedUrl(rawUrl, label) {
-      const url = normalizeUrl(rawUrl);
-      if (!url || !embedFrameEl) return;
-      currentEmbedUrl = url;
-      embedFrameEl.src = url;
-      if (embedInputEl) embedInputEl.value = url;
-      if (embedStatusEl) {
-        embedStatusEl.textContent = 'Loaded "' + (label || url) + '" in frame. If blank/refused, use "Open Current URL in New Tab".';
-      }
-    }
-
-    function loadCustomEmbed() {
-      if (!embedInputEl) return;
-      loadEmbeddedUrl(embedInputEl.value, 'Custom Page');
-    }
-
-    function openEmbedExternal() {
-      const target = normalizeUrl(embedInputEl && embedInputEl.value) || currentEmbedUrl;
-      if (target) {
-        window.open(target, '_blank', 'noopener,noreferrer');
-      }
-    }
-
-    // YouTube Playlist Player
-    const ytFrameEl = document.getElementById('yt-player');
-    const ytInputEl = document.getElementById('yt-input');
-    const ytStatusEl = document.getElementById('yt-status');
-
-    function extractPlaylistId(raw) {
-      if (!raw) return '';
-      const trimmed = raw.trim();
-      const listParamMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/);
-      if (listParamMatch && listParamMatch[1]) {
-        return listParamMatch[1];
-      }
-      if (/^[a-zA-Z0-9_-]{10,}$/.test(trimmed)) {
-        return trimmed;
-      }
-      return '';
-    }
-
-    function applyPlaylistId(listId, save) {
-      if (!ytFrameEl) return;
-      if (!listId) {
-        if (ytStatusEl) ytStatusEl.textContent = 'Enter a valid YouTube playlist link containing list=...';
-        return;
-      }
-      ytFrameEl.src = 'https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(listId);
-      if (save) {
-        localStorage.setItem('hub_yt_playlist', listId);
-      }
-      if (ytStatusEl) ytStatusEl.textContent = 'Loaded playlist ID: ' + listId;
-    }
-
-    function loadYouTubePlaylist() {
-      if (!ytInputEl) return;
-      const listId = extractPlaylistId(ytInputEl.value);
-      applyPlaylistId(listId, true);
-    }
-
-    const savedPlaylistId = localStorage.getItem('hub_yt_playlist') || '';
-    if (savedPlaylistId) {
-      if (ytInputEl) ytInputEl.value = 'https://www.youtube.com/playlist?list=' + savedPlaylistId;
-      applyPlaylistId(savedPlaylistId, false);
-    }
-
-    // Radio & Audio Stream Player
-    const audioEl = document.getElementById('audio-player');
-    const audioStatusEl = document.getElementById('audio-status');
-    const audioTitleEl = document.getElementById('audio-title');
-    const toggleBtnEl = document.getElementById('toggle-btn');
-
-    const defaultStreams = [
-      { name: 'Bollywood Hits', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
-      { name: 'Desi Retro & Beats', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
-      { name: 'English Pop Top 40', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
-      { name: 'Chill Pop & Lounge', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' }
-    ];
-
-    let activeStreamIndex = null;
-
-    function getStreams() {
-      try {
-        const saved = localStorage.getItem('hub_streams_v2');
-        const parsed = saved ? JSON.parse(saved) : null;
-        return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultStreams;
-      } catch (e) {
-        return defaultStreams;
-      }
-    }
-
-    function saveStreams(streams) {
-      localStorage.setItem('hub_streams_v2', JSON.stringify(streams));
-    }
-
-    function resetStreams() {
-      stopAudio();
-      localStorage.removeItem('hub_streams_v2');
-      renderStreams();
-    }
-
-    function playStream(index) {
-      const streams = getStreams();
-      const station = streams[index];
-      if (!station || !audioEl) return;
-
-      activeStreamIndex = index;
-      audioEl.src = station.url;
-      if (audioTitleEl) audioTitleEl.textContent = station.name;
-      if (audioStatusEl) audioStatusEl.textContent = 'Loading...';
-
-      audioEl.play().then(() => {
-        if (audioStatusEl) audioStatusEl.textContent = 'Playing';
-        if (toggleBtnEl) toggleBtnEl.textContent = 'Pause';
-        renderStreams();
-      }).catch(() => {
-        if (audioStatusEl) audioStatusEl.textContent = 'Error / Blocked';
-        renderStreams();
-      });
-    }
-
-    function togglePlay() {
-      if (!audioEl) return;
-      if (activeStreamIndex === null) {
-        playStream(0);
-        return;
-      }
-      if (audioEl.paused) {
-        audioEl.play().then(() => {
-          if (audioStatusEl) audioStatusEl.textContent = 'Playing';
-          if (toggleBtnEl) toggleBtnEl.textContent = 'Pause';
-        });
-      } else {
-        audioEl.pause();
-        if (audioStatusEl) audioStatusEl.textContent = 'Paused';
-        if (toggleBtnEl) toggleBtnEl.textContent = 'Play';
-      }
-    }
-
-    function stopAudio() {
-      if (audioEl) {
-        audioEl.pause();
-        audioEl.removeAttribute('src');
-        audioEl.load();
-      }
-      activeStreamIndex = null;
-      if (audioStatusEl) audioStatusEl.textContent = 'Stopped';
-      if (audioTitleEl) audioTitleEl.textContent = 'Select a station';
-      if (toggleBtnEl) toggleBtnEl.textContent = 'Play';
-      renderStreams();
-    }
-
-    function setVolume(val) {
-      if (audioEl) audioEl.volume = Number(val);
-    }
-
-    function addStream() {
-      const nameInput = document.getElementById('stream-name');
-      const urlInput = document.getElementById('stream-url');
-      if (!nameInput || !urlInput) return;
-      const name = nameInput.value.trim();
-      const url = normalizeUrl(urlInput.value);
-      if (!name || !url) return;
-      const streams = getStreams();
-      streams.push({ name, url });
-      saveStreams(streams);
-      nameInput.value = '';
-      urlInput.value = '';
-      renderStreams();
-    }
-
-    function removeStream(event, index) {
-      if (event) event.stopPropagation();
-      const streams = getStreams();
-      streams.splice(index, 1);
-      saveStreams(streams);
-      if (activeStreamIndex === index) {
-        stopAudio();
-      } else if (activeStreamIndex !== null && activeStreamIndex > index) {
-        activeStreamIndex -= 1;
-      }
-      renderStreams();
-    }
-
-    function renderStreams() {
-      const container = document.getElementById('stream-tiles');
-      if (!container) return;
-      container.innerHTML = '';
-      const streams = getStreams();
-      streams.forEach((station, idx) => {
-        const wrap = document.createElement('div');
-        wrap.className = 'stream-item-wrap';
-
-        const btn = document.createElement('button');
-        btn.className = 'tile' + (activeStreamIndex === idx ? ' active' : '');
-        btn.textContent = station.name;
-        btn.onclick = () => playStream(idx);
-
-        const del = document.createElement('button');
-        del.className = 'remove-btn';
-        del.textContent = 'x';
-        del.title = 'Remove station';
-        del.onclick = (e) => removeStream(e, idx);
-
-        wrap.appendChild(btn);
-        wrap.appendChild(del);
-        container.appendChild(wrap);
-      });
-    }
-
-    if (audioEl) {
-      audioEl.addEventListener('error', () => {
-        if (audioStatusEl) audioStatusEl.textContent = 'Stream unavailable';
-      });
-    }
-
-    const defaultShortcuts = [
-      { name: 'TuneIn', url: 'https://tunein.com/' },
-      { name: 'YouTube Music', url: 'https://music.youtube.com/' },
-      { name: 'Google Maps', url: 'https://www.google.com/maps' },
-      { name: 'Weather', url: 'https://www.yr.no/' }
-    ];
-
-    function getShortcuts() {
-      try {
-        const saved = localStorage.getItem('hub_shortcuts');
-        const parsed = saved ? JSON.parse(saved) : null;
-        return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultShortcuts;
-      } catch (e) {
-        return defaultShortcuts;
-      }
-    }
-
-    function renderShortcuts() {
-      const container = document.getElementById('shortcut-tiles');
-      if (!container) return;
-      container.innerHTML = '';
-      getShortcuts().forEach((item) => {
-        const a = document.createElement('a');
-        a.className = 'tile';
-        a.href = item.url;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.textContent = item.name;
-        container.appendChild(a);
-      });
-    }
-
-    function addShortcut() {
-      const nameInput = document.getElementById('site-name');
-      const urlInput = document.getElementById('site-url');
-      if (!nameInput || !urlInput) return;
-      const name = nameInput.value.trim();
-      const url = normalizeUrl(urlInput.value);
-      if (!name || !url) return;
-      const list = getShortcuts();
-      list.push({ name, url });
-      localStorage.setItem('hub_shortcuts', JSON.stringify(list));
-      nameInput.value = '';
-      urlInput.value = '';
-      renderShortcuts();
-    }
-
-    function resetShortcuts() {
-      localStorage.removeItem('hub_shortcuts');
-      renderShortcuts();
-    }
-
-    let intervalId = null;
-    function renderTime(sec) {
-      const timerEl = document.getElementById('timer-display');
-      if (!timerEl) return;
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      timerEl.textContent = `${m}:${s}`;
-    }
-
-    function startTimer(seconds) {
-      clearInterval(intervalId);
-      let remaining = seconds;
-      renderTime(remaining);
-      intervalId = setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          clearInterval(intervalId);
-          renderTime(0);
-          const timerEl = document.getElementById('timer-display');
-          if (timerEl) timerEl.textContent = 'DONE';
-          return;
-        }
-        renderTime(remaining);
-      }, 1000);
-    }
-
-    function stopTimer() {
-      clearInterval(intervalId);
-      renderTime(0);
-    }
-
-    const notesEl = document.getElementById('notes');
-    if (notesEl) {
-      notesEl.value = localStorage.getItem('hub_notes') || '';
-      notesEl.addEventListener('input', () => {
-        localStorage.setItem('hub_notes', notesEl.value);
-      });
-    }
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-
-    renderStreams();
-    renderShortcuts();
-  </script>
-</body>
-</html>
+      <h2>Weather Forecast</h2>
+      <div class="weather-card">
+        <div class="weather-now">
+          <div>
+            <div id="weather-city" style="font-weight
