@@ -83,4 +83,501 @@
       <div class="weather-card">
         <div class="weather-now">
           <div>
-            <div id="weather-city" style="font-weight
+            <div id="weather-city" style="font-weight: 700; font-size: 1.1rem;">Vallensbæk Strand</div>
+            <div id="weather-desc" class="status-note">Loading forecast...</div>
+          </div>
+          <div>
+            <div id="weather-temp" class="weather-temp">--&deg;C</div>
+            <div id="weather-wind" class="weather-meta">Wind -- km/h</div>
+          </div>
+        </div>
+        <div class="forecast-row" id="weather-days"></div>
+      </div>
+      <div class="row">
+        <input id="weather-city-input" placeholder="Enter city (e.g. Copenhagen, Mumbai, London)" />
+        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="searchWeatherCity()">Update</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>YouTube Playlist Player</h2>
+      <div class="frame-wrap">
+        <iframe
+          id="yt-player"
+          src=""
+          title="YouTube Playlist Player"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <div class="row">
+        <input id="yt-input" placeholder="Paste YouTube playlist URL or ID" />
+        <button class="secondary" style="width: auto; white-space: nowrap;" onclick="loadYouTubePlaylist()">Load Playlist</button>
+      </div>
+      <div id="yt-status" class="status-note">Paste a Bollywood or Hollywood playlist link above.</div>
+    </section>
+
+    <section class="panel">
+      <h2>Radio &amp; Audio Streams</h2>
+      <div class="now-playing">
+        Status: <strong id="audio-status">Stopped</strong> &mdash; <span id="audio-title">Select a station</span>
+      </div>
+      <div class="tiles" id="stream-tiles"></div>
+      <div class="row">
+        <button id="toggle-btn" class="secondary" onclick="togglePlay()">Play</button>
+        <button class="danger" onclick="stopAudio()">Stop</button>
+      </div>
+      <div class="row">
+        <span style="font-size: 0.9rem; color: #94a3b8; white-space: nowrap;">Volume</span>
+        <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.8" oninput="setVolume(this.value)" />
+      </div>
+      <div class="row">
+        <input id="stream-name" placeholder="Station Name" />
+        <input id="stream-url" placeholder="Direct .mp3 / stream URL" />
+      </div>
+      <button onclick="addStream()">Add Station to Playlist</button>
+      <button class="danger" onclick="resetStreams()">Reset Default Stations</button>
+      <audio id="audio-player" preload="none"></audio>
+    </section>
+
+    <section class="panel">
+      <h2>Quick Shortcuts</h2>
+      <div class="tiles" id="shortcut-tiles"></div>
+      <div class="row">
+        <input id="site-name" placeholder="Label (e.g. TuneIn)" />
+        <input id="site-url" placeholder="https://tunein.com" />
+      </div>
+      <button onclick="addShortcut()">Add Shortcut</button>
+      <button class="danger" onclick="resetShortcuts()">Reset Default Shortcuts</button>
+    </section>
+
+    <section class="panel">
+      <h2>Trip / Break Timer</h2>
+      <div id="timer-display">00:00</div>
+      <div class="row">
+        <button onclick="startTimer(300)">5m</button>
+        <button onclick="startTimer(900)">15m</button>
+        <button onclick="startTimer(1800)">30m</button>
+        <button class="secondary" onclick="stopTimer()">Reset</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Quick Notes</h2>
+      <textarea id="notes" rows="6" placeholder="Type notes, addresses, or reminders..."></textarea>
+    </section>
+  </div>
+
+  <script>
+    const clockEl = document.getElementById('clock');
+    const updateClock = () => {
+      if (clockEl) clockEl.textContent = new Date().toLocaleTimeString();
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function normalizeUrl(raw) {
+      const trimmed = (raw || '').trim();
+      if (!trimmed) return '';
+      return /^https?:\/\//i.test(trimmed) ? trimmed : 'https://' + trimmed;
+    }
+
+    // Embedded Google Maps
+    const gmapFrameEl = document.getElementById('gmap-frame');
+    const mapQueryEl = document.getElementById('map-query');
+    let currentMapQuery = localStorage.getItem('hub_map_query') || 'Vallensbæk Strand';
+    let currentMapLayer = localStorage.getItem('hub_map_layer') || 'm';
+
+    function updateGoogleMap() {
+      if (!gmapFrameEl) return;
+      const q = encodeURIComponent(currentMapQuery);
+      gmapFrameEl.src = 'https://maps.google.com/maps?q=' + q + '&t=' + currentMapLayer + '&z=13&output=embed';
+    }
+
+    function searchGoogleMap() {
+      if (!mapQueryEl) return;
+      const val = mapQueryEl.value.trim();
+      if (!val) return;
+      currentMapQuery = val;
+      localStorage.setItem('hub_map_query', currentMapQuery);
+      updateGoogleMap();
+    }
+
+    function setMapLayer(layer) {
+      currentMapLayer = layer;
+      localStorage.setItem('hub_map_layer', currentMapLayer);
+      updateGoogleMap();
+    }
+
+    function openGoogleMapsDirections() {
+      const q = encodeURIComponent((mapQueryEl && mapQueryEl.value.trim()) || currentMapQuery);
+      window.open('https://www.google.com/maps/dir/?api=1&destination=' + q, '_blank', 'noopener,noreferrer');
+    }
+
+    if (mapQueryEl && localStorage.getItem('hub_map_query')) {
+      mapQueryEl.value = currentMapQuery;
+    }
+    updateGoogleMap();
+
+    // Weather Forecast (Open-Meteo keyless API)
+    const weatherCodes = {
+      0: 'Clear sky', 1: 'Mainly clear', 2: 'Partly cloudy', 3: 'Overcast',
+      45: 'Fog', 48: 'Rime fog', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Dense drizzle',
+      61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 71: 'Light snow', 73: 'Snow',
+      75: 'Heavy snow', 80: 'Rain showers', 81: 'Showers', 82: 'Violent showers',
+      95: 'Thunderstorm'
+    };
+
+    async function loadWeather(cityName) {
+      const cityEl = document.getElementById('weather-city');
+      const descEl = document.getElementById('weather-desc');
+      const tempEl = document.getElementById('weather-temp');
+      const windEl = document.getElementById('weather-wind');
+      const daysEl = document.getElementById('weather-days');
+      if (!cityEl || !descEl || !tempEl || !windEl || !daysEl) return;
+
+      try {
+        descEl.textContent = 'Updating forecast...';
+        const geoRes = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(cityName) + '&count=1&language=en&format=json');
+        const geoData = await geoRes.json();
+        if (!geoData.results || geoData.results.length === 0) {
+          descEl.textContent = 'City not found';
+          return;
+        }
+        const place = geoData.results[0];
+        const wUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.latitude +
+          '&longitude=' + place.longitude +
+          '&current=temperature_2m,weather_code,wind_speed_10m' +
+          '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4';
+        const wRes = await fetch(wUrl);
+        const wData = await wRes.json();
+
+        cityEl.textContent = place.name + (place.country_code ? ', ' + place.country_code : '');
+        const code = wData.current.weather_code;
+        descEl.textContent = weatherCodes[code] || 'Forecast active';
+        tempEl.textContent = Math.round(wData.current.temperature_2m) + '°C';
+        windEl.textContent = 'Wind ' + Math.round(wData.current.wind_speed_10m) + ' km/h';
+
+        daysEl.innerHTML = '';
+        wData.daily.time.forEach((dateStr, idx) => {
+          const d = new Date(dateStr + 'T12:00:00');
+          const dayName = idx === 0 ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' });
+          const maxT = Math.round(wData.daily.temperature_2m_max[idx]);
+          const minT = Math.round(wData.daily.temperature_2m_min[idx]);
+          const box = document.createElement('div');
+          box.className = 'forecast-day';
+          box.innerHTML = '<strong>' + dayName + '</strong><div>' + maxT + '&deg; / ' + minT + '&deg;</div>';
+          daysEl.appendChild(box);
+        });
+        localStorage.setItem('hub_weather_city', cityName);
+      } catch (err) {
+        descEl.textContent = 'Weather unavailable offline';
+      }
+    }
+
+    function searchWeatherCity() {
+      const input = document.getElementById('weather-city-input');
+      if (!input) return;
+      const val = input.value.trim();
+      if (!val) return;
+      loadWeather(val);
+    }
+
+    const savedWeatherCity = localStorage.getItem('hub_weather_city') || 'Vallensbæk Strand';
+    loadWeather(savedWeatherCity);
+
+    // YouTube Playlist Player
+    const ytFrameEl = document.getElementById('yt-player');
+    const ytInputEl = document.getElementById('yt-input');
+    const ytStatusEl = document.getElementById('yt-status');
+
+    function extractPlaylistId(raw) {
+      if (!raw) return '';
+      const trimmed = raw.trim();
+      const listParamMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+      if (listParamMatch && listParamMatch[1]) {
+        return listParamMatch[1];
+      }
+      if (/^[a-zA-Z0-9_-]{10,}$/.test(trimmed)) {
+        return trimmed;
+      }
+      return '';
+    }
+
+    function applyPlaylistId(listId, save) {
+      if (!ytFrameEl) return;
+      if (!listId) {
+        if (ytStatusEl) ytStatusEl.textContent = 'Enter a valid YouTube playlist link containing list=...';
+        return;
+      }
+      ytFrameEl.src = 'https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(listId);
+      if (save) {
+        localStorage.setItem('hub_yt_playlist', listId);
+      }
+      if (ytStatusEl) ytStatusEl.textContent = 'Loaded playlist ID: ' + listId;
+    }
+
+    function loadYouTubePlaylist() {
+      if (!ytInputEl) return;
+      const listId = extractPlaylistId(ytInputEl.value);
+      applyPlaylistId(listId, true);
+    }
+
+    const savedPlaylistId = localStorage.getItem('hub_yt_playlist') || '';
+    if (savedPlaylistId) {
+      if (ytInputEl) ytInputEl.value = 'https://www.youtube.com/playlist?list=' + savedPlaylistId;
+      applyPlaylistId(savedPlaylistId, false);
+    }
+
+    // Radio & Audio Stream Player
+    const audioEl = document.getElementById('audio-player');
+    const audioStatusEl = document.getElementById('audio-status');
+    const audioTitleEl = document.getElementById('audio-title');
+    const toggleBtnEl = document.getElementById('toggle-btn');
+
+    const defaultStreams = [
+      { name: 'Bollywood Hits', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
+      { name: 'Desi Retro & Beats', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
+      { name: 'English Pop Top 40', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
+      { name: 'Chill Pop & Lounge', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' }
+    ];
+
+    let activeStreamIndex = null;
+
+    function getStreams() {
+      try {
+        const saved = localStorage.getItem('hub_streams_v2');
+        const parsed = saved ? JSON.parse(saved) : null;
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultStreams;
+      } catch (e) {
+        return defaultStreams;
+      }
+    }
+
+    function saveStreams(streams) {
+      localStorage.setItem('hub_streams_v2', JSON.stringify(streams));
+    }
+
+    function resetStreams() {
+      stopAudio();
+      localStorage.removeItem('hub_streams_v2');
+      renderStreams();
+    }
+
+    function playStream(index) {
+      const streams = getStreams();
+      const station = streams[index];
+      if (!station || !audioEl) return;
+
+      activeStreamIndex = index;
+      audioEl.src = station.url;
+      if (audioTitleEl) audioTitleEl.textContent = station.name;
+      if (audioStatusEl) audioStatusEl.textContent = 'Loading...';
+
+      audioEl.play().then(() => {
+        if (audioStatusEl) audioStatusEl.textContent = 'Playing';
+        if (toggleBtnEl) toggleBtnEl.textContent = 'Pause';
+        renderStreams();
+      }).catch(() => {
+        if (audioStatusEl) audioStatusEl.textContent = 'Error / Blocked';
+        renderStreams();
+      });
+    }
+
+    function togglePlay() {
+      if (!audioEl) return;
+      if (activeStreamIndex === null) {
+        playStream(0);
+        return;
+      }
+      if (audioEl.paused) {
+        audioEl.play().then(() => {
+          if (audioStatusEl) audioStatusEl.textContent = 'Playing';
+          if (toggleBtnEl) toggleBtnEl.textContent = 'Pause';
+        });
+      } else {
+        audioEl.pause();
+        if (audioStatusEl) audioStatusEl.textContent = 'Paused';
+        if (toggleBtnEl) toggleBtnEl.textContent = 'Play';
+      }
+    }
+
+    function stopAudio() {
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.load();
+      }
+      activeStreamIndex = null;
+      if (audioStatusEl) audioStatusEl.textContent = 'Stopped';
+      if (audioTitleEl) audioTitleEl.textContent = 'Select a station';
+      if (toggleBtnEl) toggleBtnEl.textContent = 'Play';
+      renderStreams();
+    }
+
+    function setVolume(val) {
+      if (audioEl) audioEl.volume = Number(val);
+    }
+
+    function addStream() {
+      const nameInput = document.getElementById('stream-name');
+      const urlInput = document.getElementById('stream-url');
+      if (!nameInput || !urlInput) return;
+      const name = nameInput.value.trim();
+      const url = normalizeUrl(urlInput.value);
+      if (!name || !url) return;
+      const streams = getStreams();
+      streams.push({ name, url });
+      saveStreams(streams);
+      nameInput.value = '';
+      urlInput.value = '';
+      renderStreams();
+    }
+
+    function removeStream(event, index) {
+      if (event) event.stopPropagation();
+      const streams = getStreams();
+      streams.splice(index, 1);
+      saveStreams(streams);
+      if (activeStreamIndex === index) {
+        stopAudio();
+      } else if (activeStreamIndex !== null && activeStreamIndex > index) {
+        activeStreamIndex -= 1;
+      }
+      renderStreams();
+    }
+
+    function renderStreams() {
+      const container = document.getElementById('stream-tiles');
+      if (!container) return;
+      container.innerHTML = '';
+      const streams = getStreams();
+      streams.forEach((station, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'stream-item-wrap';
+
+        const btn = document.createElement('button');
+        btn.className = 'tile' + (activeStreamIndex === idx ? ' active' : '');
+        btn.textContent = station.name;
+        btn.onclick = () => playStream(idx);
+
+        const del = document.createElement('button');
+        del.className = 'remove-btn';
+        del.textContent = 'x';
+        del.title = 'Remove station';
+        del.onclick = (e) => removeStream(e, idx);
+
+        wrap.appendChild(btn);
+        wrap.appendChild(del);
+        container.appendChild(wrap);
+      });
+    }
+
+    if (audioEl) {
+      audioEl.addEventListener('error', () => {
+        if (audioStatusEl) audioStatusEl.textContent = 'Stream unavailable';
+      });
+    }
+
+    const defaultShortcuts = [
+      { name: 'TuneIn', url: 'https://tunein.com/' },
+      { name: 'YouTube Music', url: 'https://music.youtube.com/' },
+      { name: 'Google Maps', url: 'https://www.google.com/maps' },
+      { name: 'DMI Weather', url: 'https://www.dmi.dk/' }
+    ];
+
+    function getShortcuts() {
+      try {
+        const saved = localStorage.getItem('hub_shortcuts');
+        const parsed = saved ? JSON.parse(saved) : null;
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultShortcuts;
+      } catch (e) {
+        return defaultShortcuts;
+      }
+    }
+
+    function renderShortcuts() {
+      const container = document.getElementById('shortcut-tiles');
+      if (!container) return;
+      container.innerHTML = '';
+      getShortcuts().forEach((item) => {
+        const a = document.createElement('a');
+        a.className = 'tile';
+        a.href = item.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = item.name;
+        container.appendChild(a);
+      });
+    }
+
+    function addShortcut() {
+      const nameInput = document.getElementById('site-name');
+      const urlInput = document.getElementById('site-url');
+      if (!nameInput || !urlInput) return;
+      const name = nameInput.value.trim();
+      const url = normalizeUrl(urlInput.value);
+      if (!name || !url) return;
+      const list = getShortcuts();
+      list.push({ name, url });
+      localStorage.setItem('hub_shortcuts', JSON.stringify(list));
+      nameInput.value = '';
+      urlInput.value = '';
+      renderShortcuts();
+    }
+
+    function resetShortcuts() {
+      localStorage.removeItem('hub_shortcuts');
+      renderShortcuts();
+    }
+
+    let intervalId = null;
+    function renderTime(sec) {
+      const timerEl = document.getElementById('timer-display');
+      if (!timerEl) return;
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      timerEl.textContent = `${m}:${s}`;
+    }
+
+    function startTimer(seconds) {
+      clearInterval(intervalId);
+      let remaining = seconds;
+      renderTime(remaining);
+      intervalId = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(intervalId);
+          renderTime(0);
+          const timerEl = document.getElementById('timer-display');
+          if (timerEl) timerEl.textContent = 'DONE';
+          return;
+        }
+        renderTime(remaining);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(intervalId);
+      renderTime(0);
+    }
+
+    const notesEl = document.getElementById('notes');
+    if (notesEl) {
+      notesEl.value = localStorage.getItem('hub_notes') || '';
+      notesEl.addEventListener('input', () => {
+        localStorage.setItem('hub_notes', notesEl.value);
+      });
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    renderStreams();
+    renderShortcuts();
+  </script>
+</body>
+</html>
