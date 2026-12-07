@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drive &amp; Lounge Screen Hub</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f8fafc; min-height: 100vh; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #111827; padding: 18px 24px; border-radius: 16px; border: 1px solid #1f2937; }
+    #clock { font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .panel { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    h2 { margin: 0; font-size: 1.2rem; color: #93c5fd; }
+    .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .tile { background: #1e293b; color: #fff; text-decoration: none; padding: 18px 14px; border-radius: 14px; font-weight: 700; font-size: 1.05rem; text-align: center; border: 1px solid #334155; }
+    .tile:hover, .tile:focus { background: #2563eb; border-color: #60a5fa; outline: none; }
+    input, textarea, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 1rem; }
+    button { background: #2563eb; border: none; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #10b981; color: #052e16; }
+    .row { display: flex; gap: 10px; }
+    #timer-display { font-size: 2.5rem; font-weight: 800; text-align: center; padding: 8px 0; color: #34d399; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Screen Hub</strong> &bull; Car &amp; TV Web App
+    </div>
+    <div id="clock">--:--:--</div>
+  </header>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Quick Shortcuts</h2>
+      <div class="tiles" id="shortcut-tiles"></div>
+      <div class="row">
+        <input id="site-name" placeholder="Label (e.g. Weather)" />
+        <input id="site-url" placeholder="https://example.com" />
+      </div>
+      <button onclick="addShortcut()">Add Shortcut</button>
+    </section>
+
+    <section class="panel">
+      <h2>Trip / Break Timer</h2>
+      <div id="timer-display">00:00</div>
+      <div class="row">
+        <button onclick="startTimer(300)">5m</button>
+        <button onclick="startTimer(900)">15m</button>
+        <button onclick="startTimer(1800)">30m</button>
+        <button class="secondary" onclick="stopTimer()">Reset</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Quick Notes</h2>
+      <textarea id="notes" rows="6" placeholder="Type notes, addresses, or reminders..."></textarea>
+    </section>
+  </div>
+
+  <script>
+    const clockEl = document.getElementById('clock');
+    const updateClock = () => { clockEl.textContent = new Date().toLocaleTimeString(); };
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    const defaultShortcuts = [
+      { name: 'Search', url: 'https://www.google.com' },
+      { name: 'Maps / Route', url: 'https://www.openstreetmap.org' },
+      { name: 'Music / Video', url: 'https://www.youtube.com' },
+      { name: 'News', url: 'https://news.ycombinator.com' }
+    ];
+
+    function getShortcuts() {
+      const saved = localStorage.getItem('hub_shortcuts');
+      return saved ? JSON.parse(saved) : defaultShortcuts;
+    }
+
+    function renderShortcuts() {
+      const container = document.getElementById('shortcut-tiles');
+      container.innerHTML = '';
+      getShortcuts().forEach((item) => {
+        const a = document.createElement('a');
+        a.className = 'tile';
+        a.href = item.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = item.name;
+        container.appendChild(a);
+      });
+    }
+
+    function addShortcut() {
+      const name = document.getElementById('site-name').value.trim();
+      let url = document.getElementById('site-url').value.trim();
+      if (!name || !url) return;
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      const list = getShortcuts();
+      list.push({ name, url });
+      localStorage.setItem('hub_shortcuts', JSON.stringify(list));
+      document.getElementById('site-name').value = '';
+      document.getElementById('site-url').value = '';
+      renderShortcuts();
+    }
+
+    let intervalId = null;
+    function renderTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${m}:${s}`;
+    }
+
+    function startTimer(seconds) {
+      clearInterval(intervalId);
+      let remaining = seconds;
+      renderTime(remaining);
+      intervalId = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(intervalId);
+          renderTime(0);
+          document.getElementById('timer-display').textContent = 'DONE';
+          return;
+        }
+        renderTime(remaining);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(intervalId);
+      renderTime(0);
+    }
+
+    const notesEl = document.getElementById('notes');
+    notesEl.value = localStorage.getItem('hub_notes') || '';
+    notesEl.addEventListener('input', () => {
+      localStorage.setItem('hub_notes', notesEl.value);
+    });
+
+    renderShortcuts();
+  </script>
+</body>
+</html>
