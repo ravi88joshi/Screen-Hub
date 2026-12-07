@@ -148,3 +148,184 @@
         audioStatusEl.textContent = 'Playing';
         toggleBtnEl.textContent = 'Pause';
         renderStreams();
+      }).catch(() => {
+        audioStatusEl.textContent = 'Error / Blocked';
+        renderStreams();
+      });
+    }
+
+    function togglePlay() {
+      if (activeStreamIndex === null) {
+        playStream(0);
+        return;
+      }
+      if (audioEl.paused) {
+        audioEl.play().then(() => {
+          audioStatusEl.textContent = 'Playing';
+          toggleBtnEl.textContent = 'Pause';
+        });
+      } else {
+        audioEl.pause();
+        audioStatusEl.textContent = 'Paused';
+        toggleBtnEl.textContent = 'Play';
+      }
+    }
+
+    function stopAudio() {
+      audioEl.pause();
+      audioEl.removeAttribute('src');
+      audioEl.load();
+      activeStreamIndex = null;
+      audioStatusEl.textContent = 'Stopped';
+      audioTitleEl.textContent = 'Select a station';
+      toggleBtnEl.textContent = 'Play';
+      renderStreams();
+    }
+
+    function setVolume(val) {
+      audioEl.volume = Number(val);
+    }
+
+    function addStream() {
+      const name = document.getElementById('stream-name').value.trim();
+      let url = document.getElementById('stream-url').value.trim();
+      if (!name || !url) return;
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      const streams = getStreams();
+      streams.push({ name, url });
+      saveStreams(streams);
+      document.getElementById('stream-name').value = '';
+      document.getElementById('stream-url').value = '';
+      renderStreams();
+    }
+
+    function removeStream(event, index) {
+      event.stopPropagation();
+      const streams = getStreams();
+      streams.splice(index, 1);
+      saveStreams(streams);
+      if (activeStreamIndex === index) {
+        stopAudio();
+      } else if (activeStreamIndex > index) {
+        activeStreamIndex -= 1;
+      }
+      renderStreams();
+    }
+
+    function renderStreams() {
+      const container = document.getElementById('stream-tiles');
+      container.innerHTML = '';
+      const streams = getStreams();
+      streams.forEach((station, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'stream-item-wrap';
+
+        const btn = document.createElement('button');
+        btn.className = 'tile' + (activeStreamIndex === idx ? ' active' : '');
+        btn.textContent = station.name;
+        btn.onclick = () => playStream(idx);
+
+        const del = document.createElement('button');
+        del.className = 'remove-btn';
+        del.textContent = 'x';
+        del.title = 'Remove station';
+        del.onclick = (e) => removeStream(e, idx);
+
+        wrap.appendChild(btn);
+        wrap.appendChild(del);
+        container.appendChild(wrap);
+      });
+    }
+
+    audioEl.addEventListener('error', () => {
+      audioStatusEl.textContent = 'Stream unavailable';
+    });
+
+    // Shortcuts
+    const defaultShortcuts = [
+      { name: 'Search', url: 'https://www.google.com' },
+      { name: 'Maps / Route', url: 'https://www.openstreetmap.org' },
+      { name: 'Music / Video', url: 'https://www.youtube.com' },
+      { name: 'News', url: 'https://news.ycombinator.com' }
+    ];
+
+    function getShortcuts() {
+      const saved = localStorage.getItem('hub_shortcuts');
+      return saved ? JSON.parse(saved) : defaultShortcuts;
+    }
+
+    function renderShortcuts() {
+      const container = document.getElementById('shortcut-tiles');
+      container.innerHTML = '';
+      getShortcuts().forEach((item) => {
+        const a = document.createElement('a');
+        a.className = 'tile';
+        a.href = item.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = item.name;
+        container.appendChild(a);
+      });
+    }
+
+    function addShortcut() {
+      const name = document.getElementById('site-name').value.trim();
+      let url = document.getElementById('site-url').value.trim();
+      if (!name || !url) return;
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      const list = getShortcuts();
+      list.push({ name, url });
+      localStorage.setItem('hub_shortcuts', JSON.stringify(list));
+      document.getElementById('site-name').value = '';
+      document.getElementById('site-url').value = '';
+      renderShortcuts();
+    }
+
+    // Timer
+    let intervalId = null;
+    function renderTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${m}:${s}`;
+    }
+
+    function startTimer(seconds) {
+      clearInterval(intervalId);
+      let remaining = seconds;
+      renderTime(remaining);
+      intervalId = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(intervalId);
+          renderTime(0);
+          document.getElementById('timer-display').textContent = 'DONE';
+          return;
+        }
+        renderTime(remaining);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(intervalId);
+      renderTime(0);
+    }
+
+    // Notes
+    const notesEl = document.getElementById('notes');
+    notesEl.value = localStorage.getItem('hub_notes') || '';
+    notesEl.addEventListener('input', () => {
+      localStorage.setItem('hub_notes', notesEl.value);
+    });
+
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    renderStreams();
+    renderShortcuts();
+  </script>
+</body>
+</html>
