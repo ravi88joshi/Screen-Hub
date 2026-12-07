@@ -28,7 +28,6 @@
     button.secondary { background: #10b981; color: #052e16; }
     button.danger { background: #334155; color: #f8fafc; }
     .row { display: flex; gap: 10px; align-items: center; }
-    #timer-display { font-size: 2.5rem; font-weight: 800; text-align: center; padding: 8px 0; color: #34d399; }
     .now-playing { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 12px 14px; font-size: 0.95rem; color: #cbd5e1; }
     .now-playing strong { color: #34d399; }
     .stream-item-wrap { position: relative; display: flex; }
@@ -152,14 +151,22 @@
     </section>
 
     <section class="panel">
-      <h2>Trip / Break Timer</h2>
-      <div id="timer-display">00:00</div>
-      <div class="row">
-        <button onclick="startTimer(300)">5m</button>
-        <button onclick="startTimer(900)">15m</button>
-        <button onclick="startTimer(1800)">30m</button>
-        <button class="secondary" onclick="stopTimer()">Reset</button>
+      <h2>Trip &amp; Lounge Pad</h2>
+      <div class="now-playing">
+        Active Spot: <strong id="spot-label">Vallensbæk Strand</strong>
       </div>
+      <div class="tiles">
+        <button class="tile" onclick="setTripSpot('Copenhagen Airport', 'Copenhagen Airport')">Airport</button>
+        <button class="tile" onclick="setTripSpot('Copenhagen Central', 'Copenhagen Central Station')">Central</button>
+        <button class="tile" onclick="setTripSpot('Grocery / EV Stop', 'Supermarket near Vallensbæk')">Quick Stop</button>
+        <button class="tile" onclick="setTripSpot('Home Base', 'Vallensbæk Strand')">Home</button>
+      </div>
+      <input id="spot-note" placeholder="Parking spot, gate, or lounge note..." />
+      <div class="row">
+        <button class="secondary" onclick="copySpotSummary()">Copy Spot Info</button>
+        <button class="danger" onclick="clearSpotNote()">Clear Note</button>
+      </div>
+      <div id="spot-status" class="status-note">Tap a spot to update map and weather together.</div>
     </section>
 
     <section class="panel">
@@ -531,35 +538,53 @@
       renderShortcuts();
     }
 
-    let intervalId = null;
-    function renderTime(sec) {
-      const timerEl = document.getElementById('timer-display');
-      if (!timerEl) return;
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      timerEl.textContent = `${m}:${s}`;
+    // Trip & Lounge Pad
+    const spotLabelEl = document.getElementById('spot-label');
+    const spotNoteEl = document.getElementById('spot-note');
+    const spotStatusEl = document.getElementById('spot-status');
+
+    function setTripSpot(label, query) {
+      if (spotLabelEl) spotLabelEl.textContent = label;
+      currentMapQuery = query;
+      if (mapQueryEl) mapQueryEl.value = query;
+      localStorage.setItem('hub_map_query', query);
+      localStorage.setItem('hub_spot_label', label);
+      updateGoogleMap();
+      loadWeather(query.split(',')[0]);
+      if (spotStatusEl) spotStatusEl.textContent = 'Updated map and weather for ' + label + '.';
     }
 
-    function startTimer(seconds) {
-      clearInterval(intervalId);
-      let remaining = seconds;
-      renderTime(remaining);
-      intervalId = setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          clearInterval(intervalId);
-          renderTime(0);
-          const timerEl = document.getElementById('timer-display');
-          if (timerEl) timerEl.textContent = 'DONE';
-          return;
-        }
-        renderTime(remaining);
-      }, 1000);
+    function copySpotSummary() {
+      const label = (spotLabelEl && spotLabelEl.textContent) || 'Screen Hub';
+      const note = (spotNoteEl && spotNoteEl.value.trim()) || '';
+      const text = note ? `${label} — ${note}` : label;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          if (spotStatusEl) spotStatusEl.textContent = 'Copied: ' + text;
+        }).catch(() => {
+          if (spotStatusEl) spotStatusEl.textContent = 'Spot: ' + text;
+        });
+      } else if (spotStatusEl) {
+        spotStatusEl.textContent = 'Spot: ' + text;
+      }
     }
 
-    function stopTimer() {
-      clearInterval(intervalId);
-      renderTime(0);
+    function clearSpotNote() {
+      if (!spotNoteEl) return;
+      spotNoteEl.value = '';
+      localStorage.removeItem('hub_spot_note');
+      if (spotStatusEl) spotStatusEl.textContent = 'Cleared spot note.';
+    }
+
+    const savedSpotLabel = localStorage.getItem('hub_spot_label');
+    if (savedSpotLabel && spotLabelEl) {
+      spotLabelEl.textContent = savedSpotLabel;
+    }
+    if (spotNoteEl) {
+      spotNoteEl.value = localStorage.getItem('hub_spot_note') || '';
+      spotNoteEl.addEventListener('input', () => {
+        localStorage.setItem('hub_spot_note', spotNoteEl.value);
+      });
     }
 
     const notesEl = document.getElementById('notes');
